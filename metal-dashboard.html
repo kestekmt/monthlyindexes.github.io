@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MetalTrack — Global Fiyat Takip</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg-base:#0d0f10;--bg-surface:#141618;--bg-card:#1a1d20;--bg-card-hover:#1f2225;
+    --border:rgba(255,255,255,0.07);--border-bright:rgba(255,255,255,0.16);
+    --text-primary:#e8eaec;--text-secondary:#7a8290;--text-muted:#4a5060;
+    --copper:#e8943a;--steel:#5a9fd4;--green:#4caf7d;--red:#e05c5c;
+    --green-dim:rgba(76,175,125,0.15);--red-dim:rgba(224,92,92,0.15);
+  }
+  html{font-size:14px}
+  body{background:var(--bg-base);color:var(--text-primary);font-family:'Syne',sans-serif;min-height:100vh;overflow-x:hidden}
+
+  header{background:var(--bg-surface);border-bottom:1px solid var(--border);padding:0 2rem;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200}
+  .logo{display:flex;align-items:center;gap:10px}
+  .logo-icon{width:28px;height:28px;background:var(--copper);border-radius:6px;display:flex;align-items:center;justify-content:center}
+  .logo-icon svg{width:16px;height:16px;fill:#0d0f10}
+  .logo-name{font-size:1.1rem;font-weight:700;letter-spacing:-0.02em}
+  .logo-name span{color:var(--copper)}
+  .header-right{display:flex;align-items:center;gap:1.5rem}
+  .live-badge{display:flex;align-items:center;gap:6px;font-size:0.72rem;font-weight:600;color:var(--green);letter-spacing:0.08em;text-transform:uppercase}
+  .live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+  .last-update{font-size:0.7rem;color:var(--text-muted);font-family:'JetBrains Mono',monospace}
+
+  /* LANG DROPDOWN */
+  .lang-dropdown{position:relative}
+  .lang-trigger{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-family:'Syne',sans-serif;font-size:0.78rem;font-weight:600;color:var(--text-primary);transition:border-color 0.2s;user-select:none;min-width:120px}
+  .lang-trigger:hover{border-color:var(--border-bright)}
+  .lang-trigger .flag{font-size:1rem;line-height:1}
+  .lang-trigger .caret{margin-left:auto;font-size:0.6rem;color:var(--text-muted);transition:transform 0.2s}
+  .lang-dropdown.open .lang-trigger{border-color:var(--copper)}
+  .lang-dropdown.open .caret{transform:rotate(180deg)}
+  .lang-menu{display:none;position:absolute;top:calc(100% + 6px);right:0;background:var(--bg-card);border:1px solid var(--border-bright);border-radius:10px;overflow:hidden;min-width:160px;z-index:300;box-shadow:0 8px 24px rgba(0,0,0,0.5)}
+  .lang-dropdown.open .lang-menu{display:block}
+  .lang-option{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;font-size:0.82rem;font-weight:600;color:var(--text-secondary);transition:all 0.15s}
+  .lang-option:hover{background:var(--bg-card-hover);color:var(--text-primary)}
+  .lang-option.active{color:var(--copper);background:rgba(232,148,58,0.08)}
+  .lang-option .flag{font-size:1.15rem;line-height:1}
+  .lang-option .check{margin-left:auto;font-size:0.7rem;color:var(--copper);opacity:0}
+  .lang-option.active .check{opacity:1}
+
+  main{padding:1.5rem 2rem;max-width:1400px;margin:0 auto}
+  .section-title{font-size:0.65rem;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;color:var(--text-muted);margin-bottom:1rem;display:flex;align-items:center;gap:8px}
+  .section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+  .ticker-wrap{overflow:hidden;border:1px solid var(--border);border-radius:8px;background:var(--bg-surface);margin-bottom:1.5rem;height:36px;display:flex;align-items:center}
+  .ticker-label{background:var(--copper);color:#0d0f10;font-size:0.65rem;font-weight:700;letter-spacing:0.1em;padding:0 12px;height:100%;display:flex;align-items:center;white-space:nowrap;flex-shrink:0}
+  .ticker-scroll{display:flex;animation:scroll-left 44s linear infinite;white-space:nowrap}
+  @keyframes scroll-left{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+  .ticker-item{display:inline-flex;align-items:center;gap:6px;padding:0 20px;font-family:'JetBrains Mono',monospace;font-size:0.72rem;border-right:1px solid var(--border)}
+  .ticker-name{color:var(--text-secondary)}.ticker-price{color:var(--text-primary);font-weight:600}
+  .ticker-chg.up{color:var(--green)}.ticker-chg.down{color:var(--red)}
+
+  .tab-bar{display:flex;gap:4px;margin-bottom:1.5rem;border-bottom:1px solid var(--border)}
+  .tab-btn{padding:8px 22px;font-size:0.82rem;font-weight:600;color:var(--text-secondary);background:none;border:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all 0.2s;font-family:'Syne',sans-serif}
+  .tab-btn:hover{color:var(--text-primary)}.tab-btn.active{color:var(--copper);border-bottom-color:var(--copper)}
+  .tab-content{display:none}.tab-content.active{display:block}
+
+  .summary-row{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem}
+  .summary-card{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:1rem 1.2rem}
+  .summary-label{font-size:0.65rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px}
+  .summary-value{font-family:'JetBrains Mono',monospace;font-size:1.3rem;font-weight:600;color:var(--text-primary);margin-bottom:4px}
+  .summary-change{font-size:0.72rem;font-weight:600;font-family:'JetBrains Mono',monospace}
+  .summary-change.up{color:var(--green)}.summary-change.down{color:var(--red)}
+
+  .market-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:1rem;margin-bottom:1.5rem}
+  .market-card{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:1.1rem 1.2rem;transition:all 0.2s;position:relative;overflow:hidden}
+  .market-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+  .market-card.copper::before{background:var(--copper)}.market-card.scrap::before{background:var(--steel)}
+  .market-card:hover{border-color:var(--border-bright);background:var(--bg-card-hover)}
+  .card-exchange{font-size:0.65rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:4px}
+  .market-card.copper .card-exchange{color:var(--copper)}.market-card.scrap .card-exchange{color:var(--steel)}
+  .card-market{font-size:0.78rem;color:var(--text-secondary);margin-bottom:12px}
+  .card-price{font-family:'JetBrains Mono',monospace;font-size:1.5rem;font-weight:600;color:var(--text-primary);margin-bottom:4px;line-height:1}
+  .card-unit{font-size:0.65rem;color:var(--text-muted);margin-bottom:10px}
+  .card-footer{display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--border)}
+  .card-change{display:flex;align-items:center;gap:4px;font-family:'JetBrains Mono',monospace;font-size:0.78rem;font-weight:600;padding:3px 8px;border-radius:4px}
+  .card-change.up{color:var(--green);background:var(--green-dim)}.card-change.down{color:var(--red);background:var(--red-dim)}
+  .card-flag{font-size:1.1rem}
+
+  .scrap-table-wrap{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:1.5rem}
+  .scrap-table{width:100%;border-collapse:collapse}
+  .scrap-table thead tr{background:var(--bg-surface);border-bottom:1px solid var(--border)}
+  .scrap-table th{padding:10px 16px;font-size:0.65rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-muted);text-align:left}
+  .scrap-table th:not(:first-child){text-align:right}
+  .scrap-table td{padding:12px 16px;font-size:0.82rem;border-bottom:1px solid var(--border)}
+  .scrap-table tr:last-child td{border-bottom:none}
+  .scrap-table tr:hover td{background:var(--bg-card-hover)}
+  .scrap-table td:not(:first-child){font-family:'JetBrains Mono',monospace;text-align:right;font-size:0.8rem}
+  .scrap-name{font-weight:600;color:var(--text-primary)}.scrap-grade{font-size:0.68rem;color:var(--text-muted);display:block;margin-top:2px}
+  .price-cell{color:var(--text-primary)}.chg-cell{font-size:0.72rem;font-weight:600}
+  .chg-cell.up{color:var(--green)}.chg-cell.down{color:var(--red)}
+
+  .chart-section{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem}
+  .chart-card{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:1.1rem 1.2rem}
+  .chart-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem}
+  .chart-title{font-size:0.82rem;font-weight:600;color:var(--text-primary)}
+  .chart-subtitle{font-size:0.68rem;color:var(--text-muted);margin-top:2px}
+  .chart-period{display:flex;gap:2px;flex-wrap:wrap;justify-content:flex-end}
+  .period-btn{padding:4px 8px;font-size:0.65rem;font-weight:600;color:var(--text-muted);background:none;border:1px solid transparent;border-radius:4px;cursor:pointer;font-family:'Syne',sans-serif;transition:all 0.2s}
+  .period-btn:hover{color:var(--text-secondary)}.period-btn.active{color:var(--copper);border-color:var(--copper)}
+  .mini-chart{position:relative;height:180px}
+
+  footer{margin-top:2rem;padding:1.2rem 2rem;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+  .footer-note{font-size:0.68rem;color:var(--text-muted)}
+  .footer-sources{display:flex;gap:10px}
+  .source-badge{font-size:0.62rem;font-weight:700;letter-spacing:0.08em;color:var(--text-muted);border:1px solid var(--border);border-radius:4px;padding:3px 8px}
+
+  @media(max-width:900px){.chart-section{grid-template-columns:1fr}.summary-row{grid-template-columns:repeat(2,1fr)}main{padding:1rem}header{padding:0 1rem}.last-update{display:none}}
+  @media(max-width:600px){.market-grid{grid-template-columns:1fr 1fr}.summary-row{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <div class="logo-icon"><svg viewBox="0 0 16 16"><path d="M8 1L2 4v4c0 3.3 2.5 6.1 6 7 3.5-.9 6-3.7 6-7V4L8 1z"/></svg></div>
+    <div class="logo-name">Metal<span>Track</span></div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div><span data-i18n="live">CANLI</span></div>
+    <span class="last-update" id="update-time">--:--:--</span>
+    <div class="lang-dropdown" id="langDD">
+      <div class="lang-trigger" onclick="toggleDD()">
+        <span class="flag" id="activeFlag">🇹🇷</span>
+        <span id="activeName">Türkçe</span>
+        <span class="caret">▼</span>
+      </div>
+      <div class="lang-menu">
+        <div class="lang-option active" onclick="setLang('tr')" data-lang="tr"><span class="flag">🇹🇷</span><span>Türkçe</span><span class="check">✓</span></div>
+        <div class="lang-option" onclick="setLang('en')" data-lang="en"><span class="flag">🇬🇧</span><span>English</span><span class="check">✓</span></div>
+        <div class="lang-option" onclick="setLang('ru')" data-lang="ru"><span class="flag">🇷🇺</span><span>Русский</span><span class="check">✓</span></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="ticker-wrap">
+    <div class="ticker-label" data-i18n="markets">PİYASALAR</div>
+    <div style="overflow:hidden;flex:1"><div class="ticker-scroll" id="ticker-scroll"></div></div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('copper',event)" data-i18n="tab_copper">Bakır</button>
+    <button class="tab-btn" onclick="switchTab('scrap',event)" data-i18n="tab_scrap">Hurda Metal</button>
+  </div>
+
+  <!-- COPPER -->
+  <div id="tab-copper" class="tab-content active">
+    <div class="section-title" data-i18n="global_markets">KÜRESEL PİYASALAR</div>
+    <div class="summary-row">
+      <div class="summary-card"><div class="summary-label" data-i18n="lme_3m">LME 3 Aylık</div><div class="summary-value" id="cu-lme-price">—</div><div class="summary-change" id="cu-lme-chg">—</div></div>
+      <div class="summary-card"><div class="summary-label" data-i18n="comex_spot">COMEX Spot</div><div class="summary-value" id="cu-comex-price">—</div><div class="summary-change" id="cu-comex-chg">—</div></div>
+      <div class="summary-card"><div class="summary-label" data-i18n="shfe_spot">SHFE Spot</div><div class="summary-value" id="cu-shfe-price">—</div><div class="summary-change" id="cu-shfe-chg">—</div></div>
+      <div class="summary-card"><div class="summary-label" data-i18n="mcx_spot">MCX Spot</div><div class="summary-value" id="cu-mcx-price">—</div><div class="summary-change" id="cu-mcx-chg">—</div></div>
+    </div>
+    <div class="market-grid" id="copper-cards"></div>
+    <div class="chart-section">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div><div class="chart-title" data-i18n="lme_chart">LME Bakır Fiyatı</div><div class="chart-subtitle" data-i18n="usd_mt">USD/MT</div></div>
+          <div class="chart-period">
+            <button class="period-btn" onclick="setChartPeriod('lme',1,this)">1A</button>
+            <button class="period-btn" onclick="setChartPeriod('lme',3,this)">3A</button>
+            <button class="period-btn" onclick="setChartPeriod('lme',6,this)">6A</button>
+            <button class="period-btn" onclick="setChartPeriod('lme',12,this)">1Y</button>
+            <button class="period-btn active" onclick="setChartPeriod('lme',24,this)">2Y</button>
+          </div>
+        </div>
+        <div class="mini-chart"><canvas id="chart-lme" role="img" aria-label="LME Copper 24-month price chart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <div><div class="chart-title" data-i18n="comex_chart">COMEX Bakır</div><div class="chart-subtitle" data-i18n="usd_lb">USD/LB</div></div>
+          <div class="chart-period">
+            <button class="period-btn" onclick="setChartPeriod('comex',1,this)">1A</button>
+            <button class="period-btn" onclick="setChartPeriod('comex',3,this)">3A</button>
+            <button class="period-btn" onclick="setChartPeriod('comex',6,this)">6A</button>
+            <button class="period-btn" onclick="setChartPeriod('comex',12,this)">1Y</button>
+            <button class="period-btn active" onclick="setChartPeriod('comex',24,this)">2Y</button>
+          </div>
+        </div>
+        <div class="mini-chart"><canvas id="chart-comex" role="img" aria-label="COMEX Copper 24-month price chart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRAP -->
+  <div id="tab-scrap" class="tab-content">
+    <div class="section-title" data-i18n="scrap_prices">HURDA FİYATLARI</div>
+    <div class="market-grid" id="scrap-cards"></div>
+    <div class="section-title" data-i18n="regional_table">BÖLGESEL FİYAT TABLOSU</div>
+    <div class="scrap-table-wrap">
+      <table class="scrap-table">
+        <thead><tr>
+          <th data-i18n="type">TÜR</th><th data-i18n="europe">AVRUPA</th><th data-i18n="usa">ABD</th><th data-i18n="china">ÇİN</th><th data-i18n="turkey">TÜRKİYE</th><th data-i18n="change">DEĞİŞİM</th>
+        </tr></thead>
+        <tbody id="scrap-table-body"></tbody>
+      </table>
+    </div>
+    <div class="chart-section">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div><div class="chart-title" data-i18n="hms_chart">HMS 1&amp;2 Fiyatı</div><div class="chart-subtitle" data-i18n="usd_mt">USD/MT</div></div>
+          <div class="chart-period">
+            <button class="period-btn" onclick="setChartPeriod('hms',1,this)">1A</button>
+            <button class="period-btn" onclick="setChartPeriod('hms',3,this)">3A</button>
+            <button class="period-btn" onclick="setChartPeriod('hms',6,this)">6A</button>
+            <button class="period-btn" onclick="setChartPeriod('hms',12,this)">1Y</button>
+            <button class="period-btn active" onclick="setChartPeriod('hms',24,this)">2Y</button>
+          </div>
+        </div>
+        <div class="mini-chart"><canvas id="chart-hms" role="img" aria-label="HMS scrap 24-month chart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <div><div class="chart-title" data-i18n="copper_scrap_chart">Bakır Hurda Fiyatı</div><div class="chart-subtitle" data-i18n="usd_mt">USD/MT</div></div>
+          <div class="chart-period">
+            <button class="period-btn" onclick="setChartPeriod('cuscrap',1,this)">1A</button>
+            <button class="period-btn" onclick="setChartPeriod('cuscrap',3,this)">3A</button>
+            <button class="period-btn" onclick="setChartPeriod('cuscrap',6,this)">6A</button>
+            <button class="period-btn" onclick="setChartPeriod('cuscrap',12,this)">1Y</button>
+            <button class="period-btn active" onclick="setChartPeriod('cuscrap',24,this)">2Y</button>
+          </div>
+        </div>
+        <div class="mini-chart"><canvas id="chart-cuscrap" role="img" aria-label="Copper scrap 24-month chart"></canvas></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-note" data-i18n="disclaimer">Fiyatlar simüle edilmiş referans değerleridir. Yatırım tavsiyesi değildir.</div>
+  <div class="footer-sources">
+    <div class="source-badge">LME</div><div class="source-badge">COMEX</div>
+    <div class="source-badge">SHFE</div><div class="source-badge">MCX</div><div class="source-badge">ISRI</div>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const i18n={
+  tr:{live:'CANLI',markets:'PİYASALAR',global_markets:'KÜRESEL PİYASALAR',lme_3m:'LME 3 Aylık',comex_spot:'COMEX Spot',shfe_spot:'SHFE Spot',mcx_spot:'MCX Spot',lme_chart:'LME Bakır Fiyatı',comex_chart:'COMEX Bakır',hms_chart:'HMS 1&2 Fiyatı',copper_scrap_chart:'Bakır Hurda Fiyatı',usd_mt:'USD/MT',usd_lb:'USD/LB',scrap_prices:'HURDA FİYATLARI',regional_table:'BÖLGESEL FİYAT TABLOSU',type:'TÜR',europe:'AVRUPA',usa:'ABD',china:'ÇİN',turkey:'TÜRKİYE',change:'DEĞİŞİM',disclaimer:'Fiyatlar simüle edilmiş referans değerleridir. Yatırım tavsiyesi değildir.',tab_copper:'Bakır',tab_scrap:'Hurda Metal',flag_lme:'🇬🇧 Londra — LME',flag_comex:'🇺🇸 New York — COMEX',flag_shfe:'🇨🇳 Şangay — SHFE',flag_mcx:'🇮🇳 Mumbai — MCX',flag_turkey:'🇹🇷 İstanbul — Yerel',unit_mt:'USD / Metrik Ton',unit_lb:'USD / Pound',scrap_hms:'HMS 1&2',scrap_hms_grade:'80:20 karışım',scrap_shredded:'Shredded Scrap',scrap_shredded_grade:'P&S #1',scrap_cuscrap:'Birch/Cliff',scrap_cuscrap_grade:'#1 Bakır Hurda',scrap_berry:'Berry/Candy',scrap_berry_grade:'#2 Bakır Hurda',scrap_oa:'OA (Alüminyum)',scrap_oa_grade:'UBC Alüminyum',eu:'Avrupa',us:'ABD',cn:'Çin',tr:'Türkiye'},
+  en:{live:'LIVE',markets:'MARKETS',global_markets:'GLOBAL MARKETS',lme_3m:'LME 3-Month',comex_spot:'COMEX Spot',shfe_spot:'SHFE Spot',mcx_spot:'MCX Spot',lme_chart:'LME Copper Price',comex_chart:'COMEX Copper',hms_chart:'HMS 1&2 Price',copper_scrap_chart:'Copper Scrap Price',usd_mt:'USD/MT',usd_lb:'USD/LB',scrap_prices:'SCRAP PRICES',regional_table:'REGIONAL PRICE TABLE',type:'TYPE',europe:'EUROPE',usa:'USA',china:'CHINA',turkey:'TURKEY',change:'CHANGE',disclaimer:'Prices are simulated reference values. Not investment advice.',tab_copper:'Copper',tab_scrap:'Scrap Metal',flag_lme:'🇬🇧 London — LME',flag_comex:'🇺🇸 New York — COMEX',flag_shfe:'🇨🇳 Shanghai — SHFE',flag_mcx:'🇮🇳 Mumbai — MCX',flag_turkey:'🇹🇷 Istanbul — Local',unit_mt:'USD / Metric Ton',unit_lb:'USD / Pound',scrap_hms:'HMS 1&2',scrap_hms_grade:'80:20 blend',scrap_shredded:'Shredded Scrap',scrap_shredded_grade:'P&S #1',scrap_cuscrap:'Birch/Cliff',scrap_cuscrap_grade:'#1 Copper Scrap',scrap_berry:'Berry/Candy',scrap_berry_grade:'#2 Copper Scrap',scrap_oa:'OA (Aluminium)',scrap_oa_grade:'UBC Aluminium',eu:'Europe',us:'USA',cn:'China',tr:'Turkey'},
+  ru:{live:'ЖИВОЙ',markets:'РЫНКИ',global_markets:'МИРОВЫЕ РЫНКИ',lme_3m:'LME 3-мес.',comex_spot:'COMEX Спот',shfe_spot:'SHFE Спот',mcx_spot:'MCX Спот',lme_chart:'Цена меди LME',comex_chart:'Медь COMEX',hms_chart:'Цена HMS 1&2',copper_scrap_chart:'Цена медного лома',usd_mt:'USD/тонна',usd_lb:'USD/фунт',scrap_prices:'ЦЕНЫ НА МЕТАЛЛОЛОМ',regional_table:'РЕГИОНАЛЬНЫЕ ЦЕНЫ',type:'ТИП',europe:'ЕВРОПА',usa:'США',china:'КИТАЙ',turkey:'ТУРЦИЯ',change:'ИЗМЕНЕНИЕ',disclaimer:'Цены являются расчётными значениями. Не инвестиционный совет.',tab_copper:'Медь',tab_scrap:'Металлолом',flag_lme:'🇬🇧 Лондон — LME',flag_comex:'🇺🇸 Нью-Йорк — COMEX',flag_shfe:'🇨🇳 Шанхай — SHFE',flag_mcx:'🇮🇳 Мумбаи — MCX',flag_turkey:'🇹🇷 Стамбул — Местный',unit_mt:'USD / Метр. тонна',unit_lb:'USD / Фунт',scrap_hms:'HMS 1&2',scrap_hms_grade:'Смесь 80:20',scrap_shredded:'Дроблёный лом',scrap_shredded_grade:'P&S #1',scrap_cuscrap:'Birch/Cliff',scrap_cuscrap_grade:'№1 Медный лом',scrap_berry:'Berry/Candy',scrap_berry_grade:'№2 Медный лом',scrap_oa:'OA (Алюминий)',scrap_oa_grade:'UBC Алюминий',eu:'Европа',us:'США',cn:'Китай',tr:'Турция'}
+};
+const langMeta={tr:{flag:'🇹🇷',name:'Türkçe'},en:{flag:'🇬🇧',name:'English'},ru:{flag:'🇷🇺',name:'Русский'}};
+let lang='tr';
+const t=k=>(i18n[lang]&&i18n[lang][k])||i18n.en[k]||k;
+
+function toggleDD(){document.getElementById('langDD').classList.toggle('open')}
+document.addEventListener('click',e=>{if(!document.getElementById('langDD').contains(e.target))document.getElementById('langDD').classList.remove('open')});
+function setLang(l){
+  lang=l;
+  document.getElementById('langDD').classList.remove('open');
+  document.getElementById('activeFlag').textContent=langMeta[l].flag;
+  document.getElementById('activeName').textContent=langMeta[l].name;
+  document.querySelectorAll('.lang-option').forEach(o=>o.classList.toggle('active',o.dataset.lang===l));
+  applyTranslations();renderAll();
+}
+function applyTranslations(){document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.getAttribute('data-i18n')))}
+
+// ── 24-MONTH DATA GENERATION ──────────────────────────────────
+function genSeries(start, vol, drift, n) {
+  let v=start, data=[];
+  for(let i=0;i<n;i++){
+    v=v*(1+drift/n)+(Math.random()-0.47)*vol;
+    v=Math.max(v,start*0.55);
+    data.push(+(v.toFixed(v>100?0:4)));
+  }
+  return data;
+}
+
+const MONTHS=24;
+const lmeData    = genSeries(8200, 260, 0.16, MONTHS);
+const comexData  = genSeries(3.72, 0.11, 0.15, MONTHS);
+const hmsData    = genSeries(318,  20,   0.12, MONTHS);
+const cuscrapData= genSeries(7400, 300,  0.15, MONTHS);
+
+function getMonthLabels(n){
+  const out=[],now=new Date();
+  for(let i=n-1;i>=0;i--){
+    const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+    out.push(d.toLocaleDateString('en-US',{month:'short',year:'2-digit'}));
+  }
+  return out;
+}
+
+const fullHistory={lme:lmeData,comex:comexData,hms:hmsData,cuscrap:cuscrapData};
+
+// Current prices
+const base={
+  cu_lme:lmeData[MONTHS-1], cu_comex:comexData[MONTHS-1],
+  cu_shfe:+(lmeData[MONTHS-1]*7.23).toFixed(0),
+  cu_mcx:+(comexData[MONTHS-1]*182).toFixed(2),
+  cu_turkey:+(lmeData[MONTHS-1]*1.008).toFixed(0),
+  hms_eu:hmsData[MONTHS-1],
+  hms_us:+(hmsData[MONTHS-1]*0.93).toFixed(0),
+  hms_cn:+(hmsData[MONTHS-1]*0.96).toFixed(0),
+  hms_tr:+(hmsData[MONTHS-1]*0.986).toFixed(0),
+  shredded_eu:+(hmsData[MONTHS-1]*1.07).toFixed(0),
+  shredded_us:+(hmsData[MONTHS-1]*1.01).toFixed(0),
+  shredded_cn:+(hmsData[MONTHS-1]*1.02).toFixed(0),
+  shredded_tr:+(hmsData[MONTHS-1]*1.05).toFixed(0),
+  birch_eu:cuscrapData[MONTHS-1],
+  birch_us:+(cuscrapData[MONTHS-1]*0.976).toFixed(0),
+  birch_cn:+(cuscrapData[MONTHS-1]*0.953).toFixed(0),
+  birch_tr:+(cuscrapData[MONTHS-1]*1.012).toFixed(0),
+  berry_eu:+(cuscrapData[MONTHS-1]*0.924).toFixed(0),
+  berry_us:+(cuscrapData[MONTHS-1]*0.9).toFixed(0),
+  berry_cn:+(cuscrapData[MONTHS-1]*0.883).toFixed(0),
+  berry_tr:+(cuscrapData[MONTHS-1]*0.936).toFixed(0),
+  oa_eu:1850,oa_us:1780,oa_cn:1720,oa_tr:1870,
+};
+const prices={...base},prevPrices={...base};
+
+function fluctuate(){
+  Object.keys(prevPrices).forEach(k=>prevPrices[k]=prices[k]);
+  Object.keys(prices).forEach(k=>{
+    prices[k]=+(prices[k]*(1+(Math.random()-0.5)*0.003)).toFixed(k.includes('comex')?4:k.includes('mcx')?2:0);
+  });
+  fullHistory.lme[MONTHS-1]=prices.cu_lme;
+  fullHistory.comex[MONTHS-1]=prices.cu_comex;
+  fullHistory.hms[MONTHS-1]=prices.hms_eu;
+  fullHistory.cuscrap[MONTHS-1]=prices.birch_eu;
+}
+
+function pct(a,b){return(((a-b)/b)*100).toFixed(2)}
+
+// ── RENDER ────────────────────────────────────────────────────
+function renderSummary(){
+  const f=(v,d=0)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+  document.getElementById('cu-lme-price').textContent='$'+f(prices.cu_lme);
+  document.getElementById('cu-comex-price').textContent='$'+f(prices.cu_comex,4);
+  document.getElementById('cu-shfe-price').textContent='¥'+f(prices.cu_shfe);
+  document.getElementById('cu-mcx-price').textContent='₹'+f(prices.cu_mcx,2);
+  [['cu-lme-chg','cu_lme',0],['cu-comex-chg','cu_comex',4],['cu-shfe-chg','cu_shfe',0],['cu-mcx-chg','cu_mcx',2]].forEach(([id,k,d])=>{
+    const el=document.getElementById(id);if(!el)return;
+    const diff=prices[k]-prevPrices[k],up=diff>=0,pp=pct(prices[k],prevPrices[k]);
+    el.className='summary-change '+(up?'up':'down');
+    el.textContent=(up?'▲ +':'▼ ')+Math.abs(diff).toFixed(d)+' ('+(up?'+':'')+pp+'%)';
+  });
+}
+
+function renderCopperCards(){
+  const cards=[
+    {id:'cu_lme',ex:'LME',market:t('flag_lme'),price:prices.cu_lme,unit:t('unit_mt'),fmt:v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:0}),flag:'🇬🇧'},
+    {id:'cu_comex',ex:'COMEX',market:t('flag_comex'),price:prices.cu_comex,unit:t('unit_lb'),fmt:v=>'$'+v.toFixed(4),flag:'🇺🇸'},
+    {id:'cu_shfe',ex:'SHFE',market:t('flag_shfe'),price:prices.cu_shfe,unit:t('unit_mt'),fmt:v=>'¥'+v.toLocaleString('zh-CN',{maximumFractionDigits:0}),flag:'🇨🇳'},
+    {id:'cu_mcx',ex:'MCX',market:t('flag_mcx'),price:prices.cu_mcx,unit:t('unit_lb'),fmt:v=>'₹'+v.toFixed(2),flag:'🇮🇳'},
+    {id:'cu_turkey',ex:'LOCAL',market:t('flag_turkey'),price:prices.cu_turkey,unit:t('unit_mt'),fmt:v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:0}),flag:'🇹🇷'},
+  ];
+  document.getElementById('copper-cards').innerHTML=cards.map(c=>{
+    const d=c.price-prevPrices[c.id],up=d>=0,pp=pct(c.price,prevPrices[c.id]);
+    return`<div class="market-card copper"><div class="card-exchange">${c.ex}</div><div class="card-market">${c.market}</div><div class="card-price">${c.fmt(c.price)}</div><div class="card-unit">${c.unit}</div><div class="card-footer"><div class="card-change ${up?'up':'down'}">${up?'▲':'▼'} ${up?'+':''}${pp}%</div><div class="card-flag">${c.flag}</div></div></div>`;
+  }).join('');
+}
+
+function renderScrapCards(){
+  const cards=[
+    {id:'hms_eu',ex:'HMS',region:'🇪🇺 '+t('eu'),price:prices.hms_eu,flag:'🇪🇺'},
+    {id:'hms_us',ex:'HMS',region:'🇺🇸 '+t('us'),price:prices.hms_us,flag:'🇺🇸'},
+    {id:'hms_tr',ex:'HMS',region:'🇹🇷 '+t('tr'),price:prices.hms_tr,flag:'🇹🇷'},
+    {id:'birch_eu',ex:'#1 Cu',region:'🇪🇺 '+t('eu'),price:prices.birch_eu,flag:'🇪🇺'},
+    {id:'birch_us',ex:'#1 Cu',region:'🇺🇸 '+t('us'),price:prices.birch_us,flag:'🇺🇸'},
+    {id:'birch_tr',ex:'#1 Cu',region:'🇹🇷 '+t('tr'),price:prices.birch_tr,flag:'🇹🇷'},
+  ];
+  document.getElementById('scrap-cards').innerHTML=cards.map(c=>{
+    const d=c.price-prevPrices[c.id],up=d>=0,pp=pct(c.price,prevPrices[c.id]);
+    return`<div class="market-card scrap"><div class="card-exchange">${c.ex}</div><div class="card-market">${c.region}</div><div class="card-price">$${c.price.toLocaleString('en-US',{maximumFractionDigits:0})}</div><div class="card-unit">${t('unit_mt')}</div><div class="card-footer"><div class="card-change ${up?'up':'down'}">${up?'▲':'▼'} ${up?'+':''}${pp}%</div><div class="card-flag">${c.flag}</div></div></div>`;
+  }).join('');
+}
+
+function renderScrapTable(){
+  const f=v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:0});
+  const rows=[
+    {name:t('scrap_hms'),grade:t('scrap_hms_grade'),eu:prices.hms_eu,us:prices.hms_us,cn:prices.hms_cn,tr:prices.hms_tr,preu:prevPrices.hms_eu},
+    {name:t('scrap_shredded'),grade:t('scrap_shredded_grade'),eu:prices.shredded_eu,us:prices.shredded_us,cn:prices.shredded_cn,tr:prices.shredded_tr,preu:prevPrices.shredded_eu},
+    {name:t('scrap_cuscrap'),grade:t('scrap_cuscrap_grade'),eu:prices.birch_eu,us:prices.birch_us,cn:prices.birch_cn,tr:prices.birch_tr,preu:prevPrices.birch_eu},
+    {name:t('scrap_berry'),grade:t('scrap_berry_grade'),eu:prices.berry_eu,us:prices.berry_us,cn:prices.berry_cn,tr:prices.berry_tr,preu:prevPrices.berry_eu},
+    {name:t('scrap_oa'),grade:t('scrap_oa_grade'),eu:prices.oa_eu,us:prices.oa_us,cn:prices.oa_cn,tr:prices.oa_tr,preu:prevPrices.oa_eu},
+  ];
+  document.getElementById('scrap-table-body').innerHTML=rows.map(r=>{
+    const up=(r.eu-r.preu)>=0,pp=pct(r.eu,r.preu);
+    return`<tr><td><span class="scrap-name">${r.name}</span><span class="scrap-grade">${r.grade}</span></td><td class="price-cell">${f(r.eu)}</td><td class="price-cell">${f(r.us)}</td><td class="price-cell">${f(r.cn)}</td><td class="price-cell">${f(r.tr)}</td><td class="chg-cell ${up?'up':'down'}">${up?'▲':'▼'} ${up?'+':''}${pp}%</td></tr>`;
+  }).join('');
+}
+
+function renderTicker(){
+  const items=[
+    {n:'Cu LME',p:'$'+prices.cu_lme.toLocaleString('en-US',{maximumFractionDigits:0}),chg:pct(prices.cu_lme,base.cu_lme)},
+    {n:'Cu COMEX',p:'$'+prices.cu_comex.toFixed(4),chg:pct(prices.cu_comex,base.cu_comex)},
+    {n:'HMS EU',p:'$'+prices.hms_eu.toLocaleString('en-US',{maximumFractionDigits:0}),chg:pct(prices.hms_eu,base.hms_eu)},
+    {n:'HMS TR',p:'$'+prices.hms_tr.toLocaleString('en-US',{maximumFractionDigits:0}),chg:pct(prices.hms_tr,base.hms_tr)},
+    {n:'#1 Cu EU',p:'$'+prices.birch_eu.toLocaleString('en-US',{maximumFractionDigits:0}),chg:pct(prices.birch_eu,base.birch_eu)},
+    {n:'#1 Cu TR',p:'$'+prices.birch_tr.toLocaleString('en-US',{maximumFractionDigits:0}),chg:pct(prices.birch_tr,base.birch_tr)},
+    {n:'Cu SHFE',p:'¥'+prices.cu_shfe.toLocaleString('zh-CN',{maximumFractionDigits:0}),chg:pct(prices.cu_shfe,base.cu_shfe)},
+    {n:'Shredded EU',p:'$'+prices.shredded_eu.toLocaleString('en-US',{maximumFractionDigits:0}),chg:pct(prices.shredded_eu,base.shredded_eu)},
+  ];
+  const html=items.map(i=>{const up=parseFloat(i.chg)>=0;return`<div class="ticker-item"><span class="ticker-name">${i.n}</span><span class="ticker-price">${i.p}</span><span class="ticker-chg ${up?'up':'down'}">${up?'▲':'▼'}${Math.abs(i.chg)}%</span></div>`;}).join('');
+  document.getElementById('ticker-scroll').innerHTML=html+html;
+}
+
+// ── CHARTS ────────────────────────────────────────────────────
+const charts={};
+const chartPeriods={lme:24,comex:24,hms:24,cuscrap:24};
+
+function makeChart(id,key,color){
+  const ctx=document.getElementById(id);if(!ctx)return;
+  if(charts[id]){charts[id].destroy()}
+  const n=chartPeriods[key];
+  const slice=fullHistory[key].slice(MONTHS-n);
+  const lbls=getMonthLabels(n);
+  const mn=Math.min(...slice),mx=Math.max(...slice),pad=(mx-mn)*0.12;
+  charts[id]=new Chart(ctx,{
+    type:'line',
+    data:{labels:lbls,datasets:[{data:slice,borderColor:color,borderWidth:2,pointRadius:0,pointHoverRadius:4,pointHoverBackgroundColor:color,fill:true,backgroundColor:color.replace('rgb(','rgba(').replace(')',',0.06)'),tension:0.35}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,backgroundColor:'#1a1d20',borderColor:'rgba(255,255,255,0.12)',borderWidth:1,titleColor:'#7a8290',bodyColor:'#e8eaec',padding:10,callbacks:{label:c=>' '+c.parsed.y.toLocaleString('en-US',{maximumFractionDigits:c.parsed.y<10?4:0})}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#4a5060',font:{family:'JetBrains Mono',size:10},maxTicksLimit:n<=3?n:n<=6?6:12,autoSkip:true},border:{display:false}},
+        y:{min:mn-pad,max:mx+pad,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#4a5060',font:{family:'JetBrains Mono',size:10},maxTicksLimit:5},border:{display:false}}
+      },
+      animation:{duration:280}
+    }
+  });
+}
+
+function initCharts(){
+  makeChart('chart-lme','lme','rgb(232,148,58)');
+  makeChart('chart-comex','comex','rgb(232,148,58)');
+  makeChart('chart-hms','hms','rgb(90,159,212)');
+  makeChart('chart-cuscrap','cuscrap','rgb(232,148,58)');
+}
+
+function setChartPeriod(key,n,btn){
+  chartPeriods[key]=n;
+  btn.closest('.chart-period').querySelectorAll('.period-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  makeChart('chart-'+key,key,key==='hms'?'rgb(90,159,212)':'rgb(232,148,58)');
+}
+
+function updateLiveChartTail(){
+  ['lme','comex','hms','cuscrap'].forEach(k=>{
+    const c=charts['chart-'+k];if(!c)return;
+    const n=chartPeriods[k];
+    c.data.datasets[0].data=fullHistory[k].slice(MONTHS-n);
+    c.update('none');
+  });
+}
+
+function switchTab(tab,e){
+  document.querySelectorAll('.tab-content').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el=>el.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  if(e)e.target.classList.add('active');
+  setTimeout(initCharts,60);
+}
+
+function updateClock(){document.getElementById('update-time').textContent=new Date().toLocaleTimeString('tr-TR')}
+
+function renderAll(){renderSummary();renderCopperCards();renderScrapCards();renderScrapTable();renderTicker();applyTranslations()}
+
+renderAll();
+initCharts();
+updateClock();
+setInterval(()=>{fluctuate();renderAll();updateLiveChartTail();updateClock()},4000);
+</script>
+</body>
+</html>
